@@ -1,0 +1,1252 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<title>ROBOTİK WAR — JoyRo Fabrikası (2033)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  body { overflow: hidden; background: #04070d; font-family: 'Segoe UI', Tahoma, sans-serif; color: #e2e8f0; }
+  #gameCanvas { display: block; width: 100vw; height: 100vh; }
+
+  #vignette {
+    position: fixed; inset: 0; pointer-events: none; transition: background 0.12s linear;
+    background: radial-gradient(circle at center, transparent 58%, rgba(2, 6, 14, 0.78) 100%);
+  }
+
+  #hud { position: fixed; inset: 0; pointer-events: none; display: none; }
+  #crosshair {
+    position: fixed; left: 50%; top: 50%; width: 20px; height: 20px;
+    transform: translate(-50%, -50%); border: 2px solid rgba(56, 189, 248, 0.9);
+    border-radius: 50%; box-shadow: 0 0 10px rgba(56, 189, 248, 0.55);
+  }
+  #crosshair::after {
+    content: ""; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px;
+    background: #bae6fd; border-radius: 50%; transform: translate(-50%, -50%);
+  }
+
+  #arrowHud {
+    position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
+    background: rgba(10, 16, 28, 0.86); border: 1px solid rgba(56, 189, 248, 0.45);
+    padding: 8px 18px; border-radius: 12px; display: flex; align-items: center; gap: 12px;
+    font-size: 14px; box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+  }
+  #directionArrow {
+    width: 32px; height: 32px; border-radius: 50%; background: rgba(56, 189, 248, 0.18);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px; font-weight: 800; color: #38bdf8;
+  }
+
+  #missionBox {
+    position: fixed; top: 16px; left: 16px; max-width: 350px;
+    background: rgba(10, 16, 28, 0.86); border-left: 4px solid #38bdf8;
+    padding: 12px 14px; border-radius: 8px; font-size: 13px; line-height: 1.45;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+  }
+  #missionTitle { font-weight: 700; color: #7dd3fc; margin-bottom: 4px; font-size: 14px; letter-spacing: 0.4px; }
+
+  #interactPrompt {
+    position: fixed; bottom: 86px; left: 50%; transform: translateX(-50%);
+    background: rgba(10, 16, 28, 0.94); border: 1px solid #38bdf8;
+    padding: 9px 18px; border-radius: 8px; font-size: 14px; font-weight: 600;
+    box-shadow: 0 0 18px rgba(56, 189, 248, 0.35); display: none;
+  }
+  #notice {
+    position: fixed; top: 74px; right: 16px;
+    background: rgba(16, 185, 129, 0.24); border: 1px solid #34d399; color: #a7f3d0;
+    padding: 9px 15px; border-radius: 8px; font-size: 13px; opacity: 0; transition: opacity 0.2s;
+  }
+
+  #bottomHud {
+    position: fixed; bottom: 14px; left: 14px; right: 14px;
+    display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+  }
+  .bar {
+    background: rgba(10, 16, 28, 0.86); border: 1px solid rgba(148, 163, 184, 0.25);
+    padding: 9px 14px; border-radius: 10px; font-size: 12px;
+  }
+  #soundToggleBtn {
+    pointer-events: auto; padding: 8px 14px; font-size: 12px; border-radius: 10px;
+    background: #0f172a; border: 1px solid #38bdf8; color: #7dd3fc;
+  }
+
+  .screen {
+    position: fixed; inset: 0; background: radial-gradient(circle at top, rgba(15, 28, 50, 0.92), rgba(4, 7, 13, 0.96));
+    display: flex; align-items: center; justify-content: center; z-index: 20;
+  }
+  .card {
+    width: min(520px, 92vw); background: rgba(15, 23, 42, 0.95); border: 1px solid rgba(56, 189, 248, 0.4);
+    border-radius: 16px; padding: 26px; text-align: center; box-shadow: 0 24px 64px rgba(0,0,0,0.8);
+  }
+  .card h1 { font-size: 28px; color: #7dd3fc; margin-bottom: 10px; letter-spacing: 1px; }
+  .card p { font-size: 14px; color: #cbd5e1; line-height: 1.55; margin-bottom: 18px; }
+  .actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  button {
+    pointer-events: auto; cursor: pointer; border: none; border-radius: 10px;
+    padding: 11px 18px; font-size: 14px; font-weight: 600; background: #0284c7; color: #fff;
+    transition: background 0.15s, transform 0.1s;
+  }
+  button:hover { background: #0369a1; transform: translateY(-1px); }
+  button.alt { background: #1e293b; border: 1px solid #475569; }
+  button.alt:hover { background: #334155; }
+
+  #introScreen {
+    position: fixed; inset: 0; background: #000000;
+    display: none; align-items: center; justify-content: center; z-index: 28;
+  }
+  #introText {
+    font-size: clamp(42px, 8vw, 84px);
+    font-weight: 800;
+    letter-spacing: 6px;
+    color: #e2e8f0;
+    opacity: 0;
+    transition: opacity 0.65s ease;
+    text-shadow: 0 0 28px rgba(56, 189, 248, 0.35);
+  }
+
+  #creditsScreen {
+    position: fixed; inset: 0; background: #03060c;
+    display: none; flex-direction: column; align-items: center; justify-content: flex-start;
+    z-index: 25; overflow: hidden;
+  }
+  #creditsTrack {
+    display: flex; flex-direction: column; align-items: center; gap: 22px;
+    text-align: center; padding: 40px 20px; width: min(620px, 92vw);
+    transform: translateY(-100%);
+    transition: transform 0.05s linear;
+  }
+  .creditLine { font-size: 20px; line-height: 1.5; color: #e2e8f0; letter-spacing: 0.4px; }
+  .creditLabel { color: #7dd3fc; font-weight: 700; }
+  #creditsRestartBtn {
+    position: fixed; bottom: 26px; right: 26px; z-index: 26;
+  }
+
+  #wireOverlay {
+    position: fixed; inset: 0; background: rgba(2, 6, 14, 0.84);
+    display: none; align-items: center; justify-content: center; z-index: 30; cursor: default;
+  }
+  #wireCard {
+    width: min(450px, 92vw); background: #0f172a; border: 2px solid #38bdf8;
+    border-radius: 14px; padding: 22px; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,0.85);
+  }
+  .wireCols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 16px 0; }
+  .wireStack { display: flex; flex-direction: column; gap: 10px; }
+  .wireItem {
+    padding: 12px; border-radius: 8px; font-weight: 700; border: 2px solid rgba(255,255,255,0.2);
+    color: #fff; cursor: pointer; text-shadow: 0 1px 2px rgba(0,0,0,0.6);
+  }
+  .wireItem.selected { border-color: #fff; box-shadow: 0 0 14px rgba(255,255,255,0.75); transform: scale(1.03); }
+  .wireItem.linked { opacity: 0.35; cursor: default; }
+</style>
+</head>
+<body>
+<canvas id="gameCanvas"></canvas>
+<div id="vignette"></div>
+
+<div id="introScreen">
+  <div id="introText">JoyRo</div>
+</div>
+
+<div id="hud">
+  <div id="crosshair"></div>
+  <div id="arrowHud">
+    <div id="directionArrow">↑</div>
+    <div id="arrowInfo">Hedefe yönel</div>
+  </div>
+  <div id="missionBox">
+    <div id="missionTitle">AŞAMA 1</div>
+    <div id="missionText">Oku takip et, elektrik panosuna git ve [E] ile kabloları bağla.</div>
+  </div>
+  <div id="interactPrompt">[E] Etkileşim</div>
+  <div id="notice">Kaydedildi</div>
+  <div id="bottomHud">
+    <div class="bar" id="playerStats">Can: 100 · Silah: Yok</div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+      <button type="button" id="soundToggleBtn" onclick="toggleSound()">Ses: Açık</button>
+      <div class="bar">WASD: Hareket · Shift: Koş · Space: Zıpla · Ctrl: Eğil · E: Etkileşim · Sol Tık: Lazer · F5/F9: Kayıt</div>
+    </div>
+  </div>
+</div>
+
+<div id="wireOverlay">
+  <div id="wireCard">
+    <h3>ELEKTRİK KABLO PANELİ</h3>
+    <p style="font-size:13px;color:#cbd5e1;margin-top:6px;">Soldaki renge tıkla, sonra sağdaki aynı renge tıklayıp eşleştir.</p>
+    <div class="wireCols">
+      <div class="wireStack" id="colLeft"></div>
+      <div class="wireStack" id="colRight"></div>
+    </div>
+    <button class="alt" onclick="closeWirePanel()">Kapat (ESC)</button>
+  </div>
+</div>
+
+<div class="screen" id="startScreen">
+  <div class="card">
+    <h1>ROBOTİK WAR</h1>
+    <p>JoyRo Şirketi 2029'da kapandı, 2033'te senin sayende yeniden açıldı. Yön okunu takip ederek elektriği aç, karanlık kaçış labirentinde korku altında ilerle, havalandırma gizemiyle karşılaş ve lazer silahıyla bomba atan robotları durdur.</p>
+    <div class="actions">
+      <button onclick="enterFactory()">Fabrikaya Gir ve Oyna</button>
+      <button class="alt" id="resumeBtn" onclick="loadProgress(true)" style="display:none;">Kayıttan Devam Et</button>
+    </div>
+  </div>
+</div>
+
+<div class="screen" id="endScreen" style="display:none;">
+  <div class="card">
+    <h1 id="endHeading">ÖLDÜN</h1>
+    <p id="endBody">Canın tükendi.</p>
+    <div class="actions">
+      <button onclick="enterFactory()">Yeniden Başla</button>
+    </div>
+  </div>
+</div>
+
+<div id="creditsScreen">
+  <div id="creditsTrack">
+    <div class="creditLine"><span class="creditLabel">Yapımcılar:</span> Tuğra Bozkurt, Gemini Yardımsever</div>
+    <div class="creditLine"><span class="creditLabel">Hikaye:</span> Tuğra Bozkurt</div>
+    <div class="creditLine"><span class="creditLabel">Oluşturma süreci destekçisi:</span> Yiğit Kalsın, Yusuf Kalsın</div>
+    <div class="creditLine"><span class="creditLabel">Dizayn Fikir:</span> Tuğra Bozkurt</div>
+    <div class="creditLine"><span class="creditLabel">Yayıncı:</span> TB gameS</div>
+  </div>
+  <button type="button" id="creditsRestartBtn" onclick="enterFactory()">Yeniden Başla</button>
+</div>
+
+<script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+<script>
+const STORAGE_KEY = "robotik_war_v7_save";
+
+const game = {
+  active: false,
+  introRunning: false,
+  loopStarted: false,
+  wireModalOpen: false,
+  creditsActive: false,
+  creditsY: -400,
+  soundEnabled: true,
+  stage: 1,
+  wiresDone: false,
+  leverDone: false,
+  rescued: false,
+  hasLaser: false,
+  hp: 100,
+  hurtCooldown: 0,
+  crouching: false,
+  vy: 0,
+  grounded: true,
+  finished: false
+};
+
+let introTimers = [];
+let audioCtx = null;
+let stepTimer = 0;
+let heartbeatTimer = 0;
+
+function clearIntroTimers() {
+  introTimers.forEach(id => clearTimeout(id));
+  introTimers = [];
+}
+
+function ensureAudio() {
+  if (!game.soundEnabled) return null;
+  if (!audioCtx) {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (Ctx) audioCtx = new Ctx();
+  }
+  if (audioCtx && audioCtx.state === "suspended") {
+    audioCtx.resume().catch(() => {});
+  }
+  return audioCtx;
+}
+
+function toggleSound() {
+  game.soundEnabled = !game.soundEnabled;
+  document.getElementById("soundToggleBtn").textContent = game.soundEnabled ? "Ses: Açık" : "Ses: Kapalı";
+  if (game.soundEnabled) {
+    ensureAudio();
+    playTone(520, 0.08, "sine", 0.08);
+  }
+}
+
+function playTone(freq, duration, type = "sine", gainVal = 0.09, endFreq = null) {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, now);
+  if (endFreq !== null) {
+    osc.frequency.exponentialRampToValueAtTime(Math.max(30, endFreq), now + duration);
+  }
+  gain.gain.setValueAtTime(gainVal, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(now);
+  osc.stop(now + duration);
+}
+
+function playStepSound(running) {
+  playTone(running ? 150 : 115, 0.055, "triangle", running ? 0.055 : 0.038, 65);
+}
+
+function playJumpSound() {
+  playTone(190, 0.14, "sine", 0.08, 430);
+}
+
+function playLaserSound() {
+  playTone(920, 0.11, "sawtooth", 0.075, 210);
+}
+
+function playHitBotSound() {
+  playTone(260, 0.22, "square", 0.08, 55);
+}
+
+function playSwitchSound() {
+  playTone(340, 0.12, "triangle", 0.1, 680);
+}
+
+function playHeartbeatSound() {
+  playTone(68, 0.11, "sine", 0.13, 42);
+  setTimeout(() => playTone(58, 0.1, "sine", 0.1, 38), 130);
+}
+
+let scene, camera, renderer, clock;
+let pressed = {};
+let yaw = 0, pitch = 0;
+let dragging = false, prevX = 0, prevY = 0;
+let pickedLeft = null, matchedColors = new Set();
+
+let panelMesh, leverHandle, gateMesh, laserMesh, exitMesh, targetArrow3D, gunViewModel, horrorLight;
+let mazeColliders = [];
+let pursuerBot, bombers = [], bolts = [], bombs = [];
+
+function getActiveBomberPos() {
+  const alive = bombers.find(b => b.userData.alive);
+  return alive ? alive.position : exitMesh.position;
+}
+
+const STAGE_DATA = {
+  1: { title: "AŞAMA 1 — ELEKTRİK", text: "Oku takip ederek sağ duvardaki elektrik panosuna git ve [E] ile kabloları birleştir.", pos: () => panelMesh.position },
+  2: { title: "AŞAMA 2 — ŞALTER", text: "Panonun yanındaki yeşil şalter kolunu [E] ile indir.", pos: () => leverHandle.getWorldPosition(new THREE.Vector3()) },
+  3: { title: "AŞAMA 3 — KORKU LABİRENTİ", text: "Karanlık kaçış labirentinde düşman robottan kaç! Zıpla (Space), eğil (Ctrl) ve ilerle.", pos: () => new THREE.Vector3(0, 1.5, -48) },
+  4: { title: "AŞAMA 4 — LAZER SİLAHI", text: "Havalandırma çekişinden sonra parlayan Minik Lazer Silahını [E] ile al.", pos: () => laserMesh.position },
+  5: { title: "AŞAMA 5 — FABRİKA SONU", text: "Bomba atan robotları Sol Tık lazerinle vurup bölümü tamamla.", pos: () => getActiveBomberPos() }
+};
+
+function notify(msg) {
+  const n = document.getElementById("notice");
+  n.textContent = msg;
+  n.style.opacity = "1";
+  clearTimeout(notify._timer);
+  notify._timer = setTimeout(() => { n.style.opacity = "0"; }, 2200);
+}
+
+function saveProgress(msg = "İlerleme kaydedildi") {
+  if (!camera) return;
+  const data = {
+    game: { ...game, wireModalOpen: false, creditsActive: false, introRunning: false },
+    pos: { x: camera.position.x, y: camera.position.y, z: camera.position.z },
+    rot: { yaw, pitch },
+    pursuer: pursuerBot ? { x: pursuerBot.position.x, z: pursuerBot.position.z } : null
+  };
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  updateResumeButton();
+  notify(msg);
+}
+
+function loadProgress(fromMenu = false) {
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if (!raw) return;
+  clearIntroTimers();
+  game.introRunning = false;
+  document.getElementById("introScreen").style.display = "none";
+
+  const data = JSON.parse(raw);
+  Object.assign(game, data.game);
+  game.finished = false;
+  game.creditsActive = false;
+  game.wireModalOpen = false;
+  if (game.hp <= 0) game.hp = 100;
+  if (!scene) buildWorld();
+  syncMeshes();
+  camera.position.set(data.pos.x, data.pos.y, data.pos.z);
+  yaw = data.rot.yaw || 0;
+  pitch = data.rot.pitch || 0;
+  if (data.pursuer && pursuerBot) {
+    pursuerBot.position.x = data.pursuer.x;
+    pursuerBot.position.z = data.pursuer.z;
+  }
+  if (fromMenu) {
+    ensureAudio();
+    document.getElementById("startScreen").style.display = "none";
+    document.getElementById("endScreen").style.display = "none";
+    document.getElementById("creditsScreen").style.display = "none";
+    document.getElementById("hud").style.display = "block";
+    game.active = true;
+    tryLockPointer();
+  }
+  refreshHud();
+  notify("Kayıt yüklendi");
+  if (!game.loopStarted) {
+    game.loopStarted = true;
+    tick();
+  }
+}
+
+function updateResumeButton() {
+  document.getElementById("resumeBtn").style.display = localStorage.getItem(STORAGE_KEY) ? "inline-block" : "none";
+}
+
+function createMetalTexture(baseHex, lineHex, repeatX, repeatY) {
+  const c = document.createElement("canvas");
+  c.width = 256; c.height = 256;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = baseHex;
+  ctx.fillRect(0, 0, 256, 256);
+
+  for (let i = 0; i < 650; i++) {
+    ctx.fillStyle = i % 2 === 0 ? "rgba(255,255,255,0.03)" : "rgba(0,0,0,0.08)";
+    ctx.fillRect(Math.random() * 256, Math.random() * 256, 3, 3);
+  }
+
+  ctx.strokeStyle = lineHex;
+  ctx.lineWidth = 3;
+  ctx.strokeRect(2, 2, 252, 252);
+  ctx.beginPath();
+  ctx.moveTo(0, 128); ctx.lineTo(256, 128);
+  ctx.moveTo(128, 0); ctx.lineTo(128, 256);
+  ctx.stroke();
+
+  ctx.fillStyle = "#64748b";
+  [[12,12],[244,12],[12,244],[244,244],[140,140]].forEach(([x,y]) => {
+    ctx.beginPath(); ctx.arc(x, y, 3, 0, Math.PI * 2); ctx.fill();
+  });
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeatX, repeatY);
+  return tex;
+}
+
+function makeDetailedBot(armorHex, eyeHex) {
+  const grp = new THREE.Group();
+  const darkMetal = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.75, roughness: 0.35 });
+  const armorMat = new THREE.MeshStandardMaterial({ color: armorHex, metalness: 0.55, roughness: 0.35 });
+  const eyeMat = new THREE.MeshStandardMaterial({ color: eyeHex, emissive: eyeHex, emissiveIntensity: 2.0 });
+
+  [-0.36, 0.36].forEach(x => {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.95, 0.36), darkMetal);
+    leg.position.set(x, 0.48, 0);
+    leg.castShadow = true;
+    grp.add(leg);
+  });
+
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(1.25, 1.25, 0.85), armorMat);
+  torso.position.y = 1.55;
+  torso.castShadow = true;
+  grp.add(torso);
+
+  const core = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.12, 16), eyeMat);
+  core.rotation.x = Math.PI / 2;
+  core.position.set(0, 1.65, 0.44);
+  grp.add(core);
+
+  [-0.82, 0.82].forEach(x => {
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.05, 0.32), darkMetal);
+    arm.position.set(x, 1.5, 0.15);
+    arm.rotation.x = -0.35;
+    arm.castShadow = true;
+    grp.add(arm);
+  });
+
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.62, 0.72), armorMat);
+  head.position.y = 2.52;
+  head.castShadow = true;
+  grp.add(head);
+
+  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.18, 0.1), eyeMat);
+  visor.position.set(0, 2.54, 0.36);
+  grp.add(visor);
+
+  return grp;
+}
+
+function addMazeWall(x, z, w, d, h = 6.2, mat = null) {
+  const m = new THREE.Mesh(
+    new THREE.BoxGeometry(w, h, d),
+    mat || new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.45 })
+  );
+  m.position.set(x, h / 2, z);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  scene.add(m);
+  mazeColliders.push({
+    minX: x - w / 2, maxX: x + w / 2,
+    minZ: z - d / 2, maxZ: z + d / 2
+  });
+}
+
+function buildWorld() {
+  if (typeof THREE === "undefined") {
+    notify("Three.js yüklenemedi, internet bağlantısını kontrol et.");
+    return;
+  }
+  mazeColliders = [];
+  const canvas = document.getElementById("gameCanvas");
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x060b14);
+  scene.fog = new THREE.FogExp2(0x060b14, 0.017);
+
+  camera = new THREE.PerspectiveCamera(75, Math.max(1, window.innerWidth) / Math.max(1, window.innerHeight), 0.1, 140);
+  camera.rotation.order = "YXZ";
+  camera.position.set(0, 1.7, 14);
+  scene.add(camera);
+
+  gunViewModel = new THREE.Group();
+  const gunBody = new THREE.Mesh(
+    new THREE.BoxGeometry(0.12, 0.14, 0.45),
+    new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.8, roughness: 0.25 })
+  );
+  const gunCore = new THREE.Mesh(
+    new THREE.BoxGeometry(0.06, 0.06, 0.48),
+    new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 1.5 })
+  );
+  gunCore.position.y = 0.05;
+  gunViewModel.add(gunBody, gunCore);
+  gunViewModel.position.set(0.32, -0.26, -0.52);
+  gunViewModel.visible = false;
+  camera.add(gunViewModel);
+
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.25;
+
+  clock = new THREE.Clock();
+
+  const hemi = new THREE.HemisphereLight(0x93c5fd, 0x0f172a, 0.8);
+  scene.add(hemi);
+
+  horrorLight = new THREE.PointLight(0xef4444, 0, 16);
+  scene.add(horrorLight);
+
+  const floorTex = createMetalTexture("#1b2638", "#0f172a", 12, 42);
+  const wallTex = createMetalTexture("#263347", "#162030", 36, 4);
+
+  const floor = new THREE.Mesh(
+    new THREE.BoxGeometry(26, 1, 92),
+    new THREE.MeshStandardMaterial({ map: floorTex, metalness: 0.45, roughness: 0.55 })
+  );
+  floor.position.set(0, -0.5, -25);
+  floor.receiveShadow = true;
+  scene.add(floor);
+
+  const ceiling = new THREE.Mesh(
+    new THREE.BoxGeometry(26, 1, 92),
+    new THREE.MeshStandardMaterial({ color: 0x0b1220, metalness: 0.6, roughness: 0.6 })
+  );
+  ceiling.position.set(0, 7.5, -25);
+  scene.add(ceiling);
+
+  const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, metalness: 0.5, roughness: 0.5 });
+  const wLeft = new THREE.Mesh(new THREE.BoxGeometry(1, 8, 92), wallMat);
+  wLeft.position.set(-12.5, 3.5, -25);
+  wLeft.receiveShadow = true;
+  scene.add(wLeft);
+
+  const wRight = new THREE.Mesh(new THREE.BoxGeometry(1, 8, 92), wallMat);
+  wRight.position.set(12.5, 3.5, -25);
+  wRight.receiveShadow = true;
+  scene.add(wRight);
+
+  const backWall = new THREE.Mesh(new THREE.BoxGeometry(26, 8, 1.2), wallMat);
+  backWall.position.set(0, 3.5, -67.6);
+  scene.add(backWall);
+
+  const pillarMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.75, roughness: 0.3 });
+  const pipeMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.8, roughness: 0.25 });
+
+  for (let z = 14; z >= -62; z -= 15) {
+    [-11.6, 11.6].forEach(x => {
+      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.8, 7.5, 0.8), pillarMat);
+      pillar.position.set(x, 3.75, z);
+      pillar.castShadow = true;
+      pillar.receiveShadow = true;
+      scene.add(pillar);
+    });
+
+    const lampDim = z < -8 && z > -48 ? 0.65 : 1.55;
+    const lampFixture = new THREE.Mesh(
+      new THREE.BoxGeometry(5.5, 0.18, 0.6),
+      new THREE.MeshStandardMaterial({ color: 0xe0f2fe, emissive: 0x7dd3fc, emissiveIntensity: lampDim })
+    );
+    lampFixture.position.set(0, 6.9, z);
+    scene.add(lampFixture);
+
+    const pt = new THREE.PointLight(z < -8 && z > -48 ? 0x991b1b : 0xbae6fd, z < -8 && z > -48 ? 0.9 : 1.35, 22);
+    pt.position.set(0, 6.2, z);
+    scene.add(pt);
+  }
+
+  [-11.8, 11.8].forEach(x => {
+    const longPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 88, 12), pipeMat);
+    longPipe.rotation.x = Math.PI / 2;
+    longPipe.position.set(x, 5.2, -25);
+    scene.add(longPipe);
+  });
+
+  const panelFrame = new THREE.Mesh(
+    new THREE.BoxGeometry(0.7, 2.5, 2.1),
+    new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.8, roughness: 0.3 })
+  );
+  panelFrame.position.set(11.7, 1.6, 6);
+  scene.add(panelFrame);
+
+  panelMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(0.76, 1.9, 1.6),
+    new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.9 })
+  );
+  panelMesh.position.set(11.65, 1.6, 6);
+  scene.add(panelMesh);
+
+  const leverBox = new THREE.Mesh(
+    new THREE.BoxGeometry(0.5, 1.3, 0.8),
+    new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.35 })
+  );
+  leverBox.position.set(11.75, 1.4, 2);
+  scene.add(leverBox);
+
+  leverHandle = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.08, 0.08, 1.1, 10),
+    new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x16a34a, emissiveIntensity: 1.1 })
+  );
+  leverHandle.position.set(11.35, 1.6, 2);
+  leverHandle.rotation.z = 0.5;
+  scene.add(leverHandle);
+
+  gateMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(23.5, 6.8, 0.35),
+    new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xdc2626, emissiveIntensity: 0.7, transparent: true, opacity: 0.65 })
+  );
+  gateMesh.position.set(0, 3.4, -5);
+  scene.add(gateMesh);
+
+  const mazeWallMat = new THREE.MeshStandardMaterial({ color: 0x243247, metalness: 0.65, roughness: 0.4 });
+  addMazeWall(-5.2, -13, 12.5, 1.1, 6.4, mazeWallMat);
+  addMazeWall(6.2, -19, 10.5, 1.1, 6.4, mazeWallMat);
+  addMazeWall(-6.0, -25, 11.0, 1.1, 6.4, mazeWallMat);
+  addMazeWall(5.5, -31, 11.5, 1.1, 6.4, mazeWallMat);
+  addMazeWall(-5.5, -37, 11.5, 1.1, 6.4, mazeWallMat);
+  addMazeWall(6.0, -43, 10.5, 1.1, 6.4, mazeWallMat);
+
+  const pipe = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.55, 0.55, 7.5, 18),
+    new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.75, roughness: 0.3 })
+  );
+  pipe.rotation.z = Math.PI / 2;
+  pipe.position.set(-1.5, 0.55, -16);
+  pipe.castShadow = true;
+  scene.add(pipe);
+
+  const beam = new THREE.Mesh(
+    new THREE.BoxGeometry(8.5, 2.3, 1.4),
+    new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.5, roughness: 0.4 })
+  );
+  beam.position.set(1.5, 2.75, -28);
+  beam.castShadow = true;
+  scene.add(beam);
+
+  const ventFrame = new THREE.Mesh(
+    new THREE.BoxGeometry(3.4, 2.4, 0.4),
+    new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.85, roughness: 0.25 })
+  );
+  ventFrame.position.set(0, 1.3, -51.5);
+  scene.add(ventFrame);
+
+  const ped = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.9, 1.1, 0.7, 16),
+    new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.8, roughness: 0.3 })
+  );
+  ped.position.set(-5, 0.35, -58);
+  scene.add(ped);
+
+  laserMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(0.45, 0.35, 1.35),
+    new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 1.4 })
+  );
+  laserMesh.position.set(-5, 1.15, -58);
+  scene.add(laserMesh);
+
+  exitMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(4.4, 4.6, 0.6),
+    new THREE.MeshStandardMaterial({ color: 0x475569, emissive: 0x1e293b, emissiveIntensity: 0.7 })
+  );
+  exitMesh.position.set(0, 2.3, -66.7);
+  scene.add(exitMesh);
+
+  targetArrow3D = new THREE.Group();
+  const cone = new THREE.Mesh(
+    new THREE.ConeGeometry(0.48, 1.05, 14),
+    new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 1.3 })
+  );
+  cone.rotation.x = Math.PI;
+  cone.position.y = -0.35;
+  const shaft = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.15, 0.15, 0.85, 12),
+    new THREE.MeshStandardMaterial({ color: 0x7dd3fc, emissive: 0x38bdf8, emissiveIntensity: 1.1 })
+  );
+  shaft.position.y = 0.45;
+  targetArrow3D.add(cone, shaft);
+  scene.add(targetArrow3D);
+
+  pursuerBot = makeDetailedBot(0x991b1b, 0xff1e1e);
+  pursuerBot.position.set(0, 0, 22);
+  scene.add(pursuerBot);
+
+  [[-4, 0, -61], [4, 0, -63]].forEach(([x, y, z], idx) => {
+    const b = makeDetailedBot(0xb91c1c, 0xfacc15);
+    b.position.set(x, y, z);
+    b.userData = { alive: true, cooldown: 1.8 + idx * 0.6 };
+    scene.add(b);
+    bombers.push(b);
+  });
+
+  syncMeshes();
+
+  window.addEventListener("resize", () => {
+    if (!camera || !renderer) return;
+    camera.aspect = Math.max(1, window.innerWidth) / Math.max(1, window.innerHeight);
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  window.addEventListener("blur", () => { pressed = {}; dragging = false; });
+  document.addEventListener("keydown", handleKeyDown);
+  document.addEventListener("keyup", handleKeyUp);
+  document.addEventListener("mousemove", handleMouseMove);
+  canvas.addEventListener("mousedown", handleCanvasMouseDown);
+  document.addEventListener("mouseup", () => { dragging = false; });
+}
+
+function syncMeshes() {
+  if (!gateMesh) return;
+  gateMesh.visible = !game.leverDone;
+  leverHandle.rotation.z = game.leverDone ? -0.5 : 0.5;
+  laserMesh.visible = !game.hasLaser;
+  if (gunViewModel) gunViewModel.visible = game.hasLaser;
+  bombers.forEach(b => { b.visible = b.userData.alive; });
+}
+
+function enterFactory() {
+  ensureAudio();
+  clearIntroTimers();
+  localStorage.removeItem(STORAGE_KEY);
+  Object.assign(game, {
+    active: false, introRunning: true, wireModalOpen: false, creditsActive: false, creditsY: -400,
+    stage: 1, wiresDone: false, leverDone: false, rescued: false, hasLaser: false,
+    hp: 100, hurtCooldown: 0, crouching: false, vy: 0, grounded: true, finished: false
+  });
+  if (!scene) buildWorld();
+  if (!scene) return;
+
+  bolts.forEach(x => scene.remove(x)); bolts = [];
+  bombs.forEach(x => scene.remove(x)); bombs = [];
+
+  camera.position.set(0, 1.7, 14);
+  yaw = 0; pitch = 0;
+  pursuerBot.position.set(0, 0, 22);
+  pursuerBot.visible = true;
+  bombers[0].position.set(-4, 0, -61);
+  bombers[0].userData = { alive: true, cooldown: 1.8 };
+  bombers[1].position.set(4, 0, -63);
+  bombers[1].userData = { alive: true, cooldown: 2.4 };
+
+  syncMeshes();
+  refreshHud();
+  updateResumeButton();
+
+  document.getElementById("startScreen").style.display = "none";
+  document.getElementById("endScreen").style.display = "none";
+  document.getElementById("creditsScreen").style.display = "none";
+  document.getElementById("hud").style.display = "none";
+
+  const introScreen = document.getElementById("introScreen");
+  const introText = document.getElementById("introText");
+  introText.style.transition = "none";
+  introText.style.opacity = "0";
+  introText.textContent = "JoyRo";
+  introScreen.style.display = "flex";
+
+  if (!game.loopStarted) {
+    game.loopStarted = true;
+    tick();
+  }
+
+  introTimers.push(setTimeout(() => {
+    introText.style.transition = "opacity 0.65s ease";
+    introText.style.opacity = "1";
+  }, 60));
+
+  introTimers.push(setTimeout(() => {
+    introText.style.opacity = "0";
+  }, 1450));
+
+  introTimers.push(setTimeout(() => {
+    introText.style.transition = "none";
+    introText.textContent = "2033";
+    void introText.offsetWidth;
+    introText.style.transition = "opacity 0.65s ease";
+    introText.style.opacity = "1";
+  }, 2150));
+
+  introTimers.push(setTimeout(() => {
+    introText.style.opacity = "0";
+  }, 3550));
+
+  introTimers.push(setTimeout(() => {
+    introScreen.style.display = "none";
+    document.getElementById("hud").style.display = "block";
+    game.introRunning = false;
+    game.active = true;
+    playSwitchSound();
+    tryLockPointer();
+  }, 4250));
+}
+
+function tryLockPointer() {
+  if (game.wireModalOpen || game.finished || game.creditsActive || game.introRunning || !game.active) return;
+  try {
+    const c = document.getElementById("gameCanvas");
+    if (c && c.requestPointerLock) {
+      const p = c.requestPointerLock();
+      if (p && typeof p.catch === "function") p.catch(() => {});
+    }
+  } catch (_) {}
+}
+
+function handleKeyDown(e) {
+  pressed[e.code] = true;
+  if (e.code === "F5" && game.active) { e.preventDefault(); saveProgress("Hızlı kayıt (F5)"); }
+  if (e.code === "F9" && game.active) { e.preventDefault(); loadProgress(false); }
+  if (e.code === "KeyE" && game.active && !game.finished && !game.creditsActive && !game.wireModalOpen) triggerInteract();
+  if (e.code === "Escape" && game.wireModalOpen) closeWirePanel();
+}
+
+function handleKeyUp(e) {
+  pressed[e.code] = false;
+}
+
+function handleMouseMove(e) {
+  if (!game.active || game.finished || game.creditsActive || game.wireModalOpen) return;
+  if (document.pointerLockElement === document.getElementById("gameCanvas")) {
+    yaw -= e.movementX * 0.0022;
+    pitch -= e.movementY * 0.0022;
+  } else if (dragging) {
+    yaw -= (e.clientX - prevX) * 0.004;
+    pitch -= (e.clientY - prevY) * 0.004;
+    prevX = e.clientX;
+    prevY = e.clientY;
+  }
+  pitch = Math.max(-1.4, Math.min(1.4, pitch));
+}
+
+function handleCanvasMouseDown(e) {
+  if (!game.active || game.finished || game.creditsActive || game.wireModalOpen) return;
+  ensureAudio();
+  dragging = true;
+  prevX = e.clientX;
+  prevY = e.clientY;
+  if (document.pointerLockElement !== document.getElementById("gameCanvas")) {
+    tryLockPointer();
+  }
+  if (e.button === 0 && game.hasLaser) {
+    shootLaser();
+  }
+}
+
+function shootLaser() {
+  playLaserSound();
+  const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+  const beam = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.05, 0.05, 2.4, 8),
+    new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+  );
+  beam.position.copy(camera.position).addScaledVector(dir, 1.2);
+  beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+  beam.userData = { vel: dir.multiplyScalar(52), ttl: 1.2 };
+  scene.add(beam);
+  bolts.push(beam);
+}
+
+function triggerInteract() {
+  const p = camera.position;
+  if (!game.wiresDone && p.distanceTo(panelMesh.position) < 4.5) {
+    playSwitchSound();
+    openWirePanel();
+    return;
+  }
+  if (game.wiresDone && !game.leverDone && p.distanceTo(leverHandle.getWorldPosition(new THREE.Vector3())) < 4.5) {
+    game.leverDone = true;
+    game.stage = 3;
+    playSwitchSound();
+    syncMeshes();
+    refreshHud();
+    saveProgress("Şalter indirildi, kaçış labirenti açıldı!");
+    return;
+  }
+  if (!game.hasLaser && p.distanceTo(laserMesh.position) < 4.8) {
+    game.hasLaser = true;
+    game.stage = 5;
+    playSwitchSound();
+    syncMeshes();
+    refreshHud();
+    saveProgress("Minik Lazer Silahı alındı!");
+  }
+}
+
+function openWirePanel() {
+  game.wireModalOpen = true;
+  dragging = false;
+  if (document.pointerLockElement) {
+    try { document.exitPointerLock(); } catch (_) {}
+  }
+  pickedLeft = null;
+  matchedColors.clear();
+  const list = [
+    { id: "red", label: "KIRMIZI", bg: "#dc2626" },
+    { id: "blue", label: "MAVİ", bg: "#2563eb" },
+    { id: "yellow", label: "SARI", bg: "#eab308" }
+  ];
+  const rightList = [list[2], list[0], list[1]];
+  const leftEl = document.getElementById("colLeft");
+  const rightEl = document.getElementById("colRight");
+  leftEl.innerHTML = ""; rightEl.innerHTML = "";
+
+  list.forEach(item => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "wireItem"; btn.textContent = item.label; btn.style.background = item.bg;
+    btn.onclick = (ev) => {
+      ev.stopPropagation();
+      playTone(440, 0.06, "sine", 0.07);
+      document.querySelectorAll("#colLeft .wireItem").forEach(x => x.classList.remove("selected"));
+      pickedLeft = item.id;
+      btn.classList.add("selected");
+    };
+    leftEl.appendChild(btn);
+  });
+
+  rightList.forEach(item => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "wireItem"; btn.textContent = item.label; btn.style.background = item.bg;
+    btn.onclick = (ev) => {
+      ev.stopPropagation();
+      if (pickedLeft === item.id && !matchedColors.has(item.id)) {
+        playTone(620, 0.12, "triangle", 0.09, 880);
+        matchedColors.add(item.id);
+        btn.classList.add("linked");
+        document.querySelectorAll("#colLeft .wireItem").forEach(x => {
+          if (x.textContent === item.label) x.classList.add("linked");
+        });
+        pickedLeft = null;
+        if (matchedColors.size === list.length) {
+          game.wiresDone = true;
+          game.stage = 2;
+          closeWirePanel();
+          refreshHud();
+          saveProgress("Elektrik sağlandı!");
+        }
+      }
+    };
+    rightEl.appendChild(btn);
+  });
+
+  document.getElementById("wireOverlay").style.display = "flex";
+}
+
+function closeWirePanel() {
+  game.wireModalOpen = false;
+  document.getElementById("wireOverlay").style.display = "none";
+  if (game.active && !game.finished && !game.creditsActive) tryLockPointer();
+}
+
+function refreshHud() {
+  const s = STAGE_DATA[game.stage] || STAGE_DATA[5];
+  document.getElementById("missionTitle").textContent = s.title;
+  document.getElementById("missionText").textContent = s.text;
+  document.getElementById("playerStats").textContent = `Can: ${Math.max(0, Math.round(game.hp))} · Silah: ${game.hasLaser ? "Minik Lazer" : "Yok"}`;
+
+  const prompt = document.getElementById("interactPrompt");
+  const p = camera.position;
+  let txt = "";
+  if (!game.wiresDone && p.distanceTo(panelMesh.position) < 4.5) txt = "[E] Kablo Panelini Aç";
+  else if (game.wiresDone && !game.leverDone && p.distanceTo(leverHandle.getWorldPosition(new THREE.Vector3())) < 4.5) txt = "[E] Şalter Kolunu İndir";
+  else if (!game.hasLaser && p.distanceTo(laserMesh.position) < 4.8) txt = "[E] Minik Lazer Silahını Al";
+  prompt.style.display = txt ? "block" : "none";
+  prompt.textContent = txt;
+}
+
+function refreshArrow() {
+  const s = STAGE_DATA[game.stage] || STAGE_DATA[5];
+  const t = s.pos();
+  targetArrow3D.position.set(t.x, 3.3 + Math.sin(performance.now() * 0.005) * 0.22, t.z);
+  targetArrow3D.rotation.y += 0.04;
+
+  const dx = t.x - camera.position.x;
+  const dz = t.z - camera.position.z;
+  const dist = Math.hypot(dx, dz).toFixed(1);
+  const worldAngle = Math.atan2(-dx, -dz);
+  const relAngle = worldAngle - yaw;
+
+  document.getElementById("directionArrow").style.transform = `rotate(${-relAngle}rad)`;
+  document.getElementById("arrowInfo").textContent = `${s.title} · ${dist}m`;
+}
+
+function takeDamage(amount, reasonText) {
+  if (game.finished || game.creditsActive) return;
+  game.hp = Math.max(0, game.hp - amount);
+  playHitBotSound();
+  refreshHud();
+  if (game.hp <= 0) {
+    game.finished = true;
+    game.wireModalOpen = false;
+    document.getElementById("vignette").style.background = "radial-gradient(circle at center, transparent 58%, rgba(2, 6, 14, 0.78) 100%)";
+    if (document.pointerLockElement) {
+      try { document.exitPointerLock(); } catch (_) {}
+    }
+    document.getElementById("hud").style.display = "none";
+    document.getElementById("endHeading").textContent = "ÖLDÜN";
+    document.getElementById("endBody").textContent = reasonText;
+    document.getElementById("endScreen").style.display = "flex";
+  } else {
+    notify(`Canın azaldı! (${Math.round(game.hp)})`);
+  }
+}
+
+function startCreditsRoll() {
+  game.finished = true;
+  game.creditsActive = true;
+  game.wireModalOpen = false;
+  playTone(540, 0.35, "triangle", 0.1, 820);
+  document.getElementById("vignette").style.background = "radial-gradient(circle at center, transparent 58%, rgba(2, 6, 14, 0.78) 100%)";
+  if (document.pointerLockElement) {
+    try { document.exitPointerLock(); } catch (_) {}
+  }
+  document.getElementById("hud").style.display = "none";
+  document.getElementById("endScreen").style.display = "none";
+  const track = document.getElementById("creditsTrack");
+  game.creditsY = -Math.max(260, track.offsetHeight || 340);
+  track.style.transform = `translateY(${game.creditsY}px)`;
+  document.getElementById("creditsScreen").style.display = "flex";
+}
+
+function getSupportHeight(x, z, eyeHeight) {
+  const onPipe = x >= -5.25 && x <= 2.25 && Math.abs(z - (-16)) <= 0.65;
+  const baseFloor = onPipe ? 1.1 : 0;
+  return baseFloor + eyeHeight;
+}
+
+function hitsMazeWall(x, z, radius = 0.55) {
+  return mazeColliders.some(box =>
+    x + radius > box.minX && x - radius < box.maxX &&
+    z + radius > box.minZ && z - radius < box.maxZ
+  );
+}
+
+function tick() {
+  requestAnimationFrame(tick);
+  if (!renderer || !scene || !camera) return;
+  const dt = Math.min(clock.getDelta(), 0.05);
+
+  if (game.creditsActive) {
+    const track = document.getElementById("creditsTrack");
+    const targetBottom = window.innerHeight * 0.34;
+    if (game.creditsY < targetBottom) {
+      game.creditsY += 78 * dt;
+      track.style.transform = `translateY(${Math.min(targetBottom, game.creditsY)}px)`;
+    }
+    renderer.render(scene, camera);
+    return;
+  }
+
+  if (game.active && !game.finished && !game.wireModalOpen) {
+    if (game.hurtCooldown > 0) game.hurtCooldown -= dt;
+
+    camera.rotation.y = yaw;
+    camera.rotation.x = pitch;
+
+    game.crouching = Boolean(pressed["ControlLeft"] || pressed["ControlRight"]);
+    const eyeHeight = game.crouching ? 1.0 : 1.7;
+
+    const running = Boolean(pressed["ShiftLeft"] || pressed["ShiftRight"]);
+    const moveSpeed = running ? 11.2 : 7.0;
+    const fwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+    const side = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+    const deltaMove = new THREE.Vector3();
+    if (pressed["KeyW"]) deltaMove.add(fwd);
+    if (pressed["KeyS"]) deltaMove.sub(fwd);
+    if (pressed["KeyD"]) deltaMove.add(side);
+    if (pressed["KeyA"]) deltaMove.sub(side);
+    if (deltaMove.lengthSq() > 0) deltaMove.normalize().multiplyScalar(moveSpeed * dt);
+
+    const tryX = Math.max(-11.2, Math.min(11.2, camera.position.x + deltaMove.x));
+    const tryZ = Math.max(-65.8, Math.min(25, camera.position.z + deltaMove.z));
+
+    const gateBlocksX = !game.leverDone && camera.position.z > -5 && tryZ <= -5;
+    const gateBlocksZ = !game.leverDone && camera.position.z > -5 && tryZ <= -5;
+    const beamBlocksZ = Math.abs(tryZ - (-28)) < 0.85 && !game.crouching;
+
+    if (!gateBlocksX && !hitsMazeWall(tryX, camera.position.z)) {
+      camera.position.x = tryX;
+    }
+    if (!gateBlocksZ && !beamBlocksZ && !hitsMazeWall(camera.position.x, tryZ)) {
+      camera.position.z = tryZ;
+    }
+
+    if (deltaMove.lengthSq() > 0 && game.grounded) {
+      stepTimer -= dt;
+      if (stepTimer <= 0) {
+        stepTimer = running ? 0.28 : 0.42;
+        playStepSound(running);
+      }
+    } else {
+      stepTimer = 0.08;
+    }
+
+    const supportY = getSupportHeight(camera.position.x, camera.position.z, eyeHeight);
+
+    if (pressed["Space"] && game.grounded) {
+      game.vy = 11.5;
+      game.grounded = false;
+      playJumpSound();
+    }
+    game.vy -= 18 * dt;
+    camera.position.y += game.vy * dt;
+
+    if (camera.position.y <= supportY) {
+      camera.position.y += (supportY - camera.position.y) * Math.min(1, 14 * dt);
+      if (Math.abs(camera.position.y - supportY) < 0.02) camera.position.y = supportY;
+      game.vy = 0;
+      game.grounded = true;
+    } else if (camera.position.y > supportY + 0.08) {
+      game.grounded = false;
+    }
+
+    if (game.stage >= 2 && !game.rescued && pursuerBot) {
+      const toMe = new THREE.Vector3(camera.position.x - pursuerBot.position.x, 0, camera.position.z - pursuerBot.position.z);
+      const distToBot = toMe.length();
+      if (distToBot > 1.2) {
+        toMe.normalize();
+        pursuerBot.position.addScaledVector(toMe, 2.7 * dt);
+        pursuerBot.rotation.y = Math.atan2(toMe.x, toMe.z);
+      } else if (game.hurtCooldown <= 0) {
+        game.hurtCooldown = 0.9;
+        takeDamage(25, "Düşman robot seni yakaladı ve canın tükendi.");
+      }
+
+      const fear = Math.max(0, Math.min(1, (16 - distToBot) / 13));
+      const pulse = 0.78 + fear * 0.18 + Math.sin(performance.now() * 0.012) * fear * 0.05;
+      document.getElementById("vignette").style.background =
+        `radial-gradient(circle at center, transparent ${58 - fear * 18}%, rgba(${Math.round(12 + fear * 95)}, 6, 14, ${pulse.toFixed(2)}) 100%)`;
+      if (horrorLight) {
+        horrorLight.position.set(camera.position.x, 2.5, camera.position.z);
+        horrorLight.intensity = fear * 3.2;
+      }
+
+      if (fear > 0.15) {
+        heartbeatTimer -= dt;
+        if (heartbeatTimer <= 0) {
+          heartbeatTimer = Math.max(0.38, 1.05 - fear * 0.65);
+          playHeartbeatSound();
+        }
+      }
+
+      if (camera.position.z < -48) {
+        game.rescued = true;
+        game.stage = 4;
+        pursuerBot.visible = false;
+        if (horrorLight) horrorLight.intensity = 0;
+        document.getElementById("vignette").style.background = "radial-gradient(circle at center, transparent 58%, rgba(2, 6, 14, 0.78) 100%)";
+        saveProgress("Labirentten çıktın! Lazer silahına ilerle.");
+      }
+    }
+
+    if (laserMesh.visible) laserMesh.rotation.y += 1.8 * dt;
+
+    bombers.forEach(bot => {
+      if (!bot.userData.alive) return;
+      const dist = bot.position.distanceTo(new THREE.Vector3(camera.position.x, 0, camera.position.z));
+      if (dist < 24 && game.hasLaser) {
+        bot.lookAt(camera.position.x, bot.position.y, camera.position.z);
+        bot.userData.cooldown -= dt;
+        if (bot.userData.cooldown <= 0) {
+          bot.userData.cooldown = 2.8;
+          playTone(130, 0.15, "sawtooth", 0.06, 70);
+          const bMesh = new THREE.Mesh(
+            new THREE.SphereGeometry(0.28, 12, 12),
+            new THREE.MeshStandardMaterial({ color: 0xff3b3b, emissive: 0xdc2626, emissiveIntensity: 1.4 })
+          );
+          bMesh.position.copy(bot.position).add(new THREE.Vector3(0, 1.8, 0));
+          const bDir = new THREE.Vector3().subVectors(camera.position, bMesh.position).normalize();
+          bMesh.userData = { vel: bDir.multiplyScalar(10.5), ttl: 3 };
+          scene.add(bMesh);
+          bombs.push(bMesh);
+        }
+      }
+    });
+
+    for (let i = bolts.length - 1; i >= 0; i--) {
+      const b = bolts[i];
+      b.position.addScaledVector(b.userData.vel, dt);
+      b.userData.ttl -= dt;
+      let hitBot = false;
+      bombers.forEach(bot => {
+        if (bot.userData.alive && b.position.distanceTo(bot.position.clone().add(new THREE.Vector3(0, 1.4, 0))) < 1.55) {
+          bot.userData.alive = false;
+          bot.visible = false;
+          hitBot = true;
+          playHitBotSound();
+          notify("Bomba atan robot lazerle durduruldu!");
+        }
+      });
+      if (hitBot || b.userData.ttl <= 0) {
+        scene.remove(b);
+        bolts.splice(i, 1);
+      }
+    }
+
+    for (let i = bombs.length - 1; i >= 0; i--) {
+      const bm = bombs[i];
+      bm.position.addScaledVector(bm.userData.vel, dt);
+      bm.userData.ttl -= dt;
+      if (bm.position.distanceTo(camera.position) < 1.35) {
+        scene.remove(bm);
+        bombs.splice(i, 1);
+        takeDamage(35, "Bomba isabet etti ve canın bitti.");
+        if (game.finished) break;
+      } else if (bm.userData.ttl <= 0) {
+        scene.remove(bm);
+        bombs.splice(i, 1);
+      }
+    }
+
+    if (!game.finished && game.hasLaser && bombers.every(b => !b.userData.alive)) {
+      startCreditsRoll();
+    }
+
+    refreshHud();
+    refreshArrow();
+  }
+
+  renderer.render(scene, camera);
+}
+
+updateResumeButton();
+</script>
+</body>
+</html>
